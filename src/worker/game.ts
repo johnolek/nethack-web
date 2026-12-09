@@ -355,6 +355,8 @@ export class Game {
       case "shim_utc_offset":
         return this.host.utcOffset();
       case "shim_random_seed":
+        // an online game's seed comes from the server
+        this.flush();
         return this.host.randomSeed();
       case "shim_nhuuid":
         this.m.stringToUTF8(this.host.uuid(), a[0], a[1]);
@@ -363,6 +365,7 @@ export class Game {
         // it would use up bones meant for a real game, even in declining them
         if (this.m._nhweb_wizard()) return 0;
         const path = args[0] as string;
+        this.flush();
         return this.host.bonesWanted(baseName(path)).then((data) => {
           if (!data) return 0;
           this.m.FS.writeFile(path, data);
@@ -443,7 +446,7 @@ export class Game {
       const lines = w.lines;
       w.lines = [];
       return this.ask({ kind: "text", lines }).then(() => 0);
-    } else if (blocking || w.kind === NHW_MAP) {
+    } else if (blocking) {
       this.flush();
     }
     return 0;

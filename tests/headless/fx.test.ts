@@ -167,7 +167,7 @@ test("a fire ant's bite reaches the hero as fire damage", async () => {
   expect(g.fx).toContainEqual(expect.objectContaining({ kind: "damage", target: 0, x: g.hero.x, y: g.hero.y, adtyp: AD.fire }));
 });
 
-test("each step the hero takes is a move, and a run's steps between screen updates walk as one, along the way it went", async () => {
+test("each step the hero takes is a move, and a run's steps between the core's pauses walk as one, along the way it went", async () => {
   const g = await (await Session.start({ wizard: true, options: "pettype:none" })).skipText();
   const start = g.hero;
   // a step each way round until one is taken
@@ -192,6 +192,30 @@ test("each step the hero takes is a move, and a run's steps between screen updat
   for (let i = 1; i < run.path.length; i++)
     expect(Math.max(Math.abs(run.path[i]!.x - run.path[i - 1]!.x), Math.abs(run.path[i]!.y - run.path[i - 1]!.y))).toBe(1);
   expect(run.cell.ch).toBe("@".charCodeAt(0));
+});
+
+test("what a command does reaches the page as one batch when the core shows the map twice with no pause between", async () => {
+  const g = await (await Session.start({ wizard: true, options: "pettype:none,mention_decor" })).skipText();
+  const start = g.hero;
+  const back: Record<string, string> = { h: "l", l: "h", j: "k", k: "j", y: "n", n: "y", u: "b", b: "u" };
+  // a step off the stairs, each way round until one is taken
+  let key = "";
+  for (key of Object.keys(back)) {
+    await g.send(key);
+    if (g.hero.x !== start.x || g.hero.y !== start.y) break;
+  }
+  expect(g.hero).not.toEqual(start);
+  const batches: string[][] = [];
+  g.failPost = (events) => {
+    batches.push(events.map((e) => (e.type === "fx" ? e.events.map((f) => f.kind).join() : e.type === "message" ? e.text : e.type)));
+    return false;
+  };
+  // back onto them: the core shows the map before it says what is there
+  await g.send(back[key]!);
+  expect(g.hero).toEqual(start);
+  expect(batches).toHaveLength(1);
+  expect(batches[0]).toContain("move");
+  expect(batches[0]!.join()).toMatch(/staircase/);
 });
 
 test("a monster seen stepping walks too, and one unseen doesn't", async () => {
