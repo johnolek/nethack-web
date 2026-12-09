@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import type { MapCell } from "../protocol";
 import type { HeroAura } from "../port/aura";
-import { WALK_EASING, walkFrames, type Walk } from "../port/walk";
+import { walkEasing, walkFrames, type Walk } from "../port/walk";
 import { AURA_TINTS, TINT_COLORS, TINT_STRENGTHS } from "./aura-tints";
 import { type CellLook, drawCell } from "./cell";
 import CellSprite from "./CellSprite.vue";
@@ -31,7 +31,7 @@ watch([() => props.walk, el], ([walk, el]) => {
   if (!el) return;
   for (const a of el.getAnimations()) a.cancel();
   if (!walk) return;
-  const slide = el.animate(walkFrames(walk.path), { duration: walk.ms, easing: WALK_EASING, fill: "both" });
+  const slide = el.animate(walkFrames(walk.path), { duration: walk.ms, easing: walkEasing(walk.path), fill: "both" });
   slide.startTime = walk.at;
 });
 

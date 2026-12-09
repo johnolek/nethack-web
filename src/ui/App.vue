@@ -438,6 +438,13 @@ watch(
     if (on !== null && !replay.value) saveAscii(on);
   },
 );
+// a replay waits out a walk only where the map slides it
+watch(
+  () => mapView.value?.walksDrawn,
+  (drawn) => {
+    if (replay.value && drawn !== undefined) client.replayControl({ action: "walks", drawn });
+  },
+);
 
 // keys typed before a dialog opened are its first keys, once its listeners are attached
 watch(pending, (p) =>

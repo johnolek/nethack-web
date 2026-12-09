@@ -1,7 +1,9 @@
 import { effectScope, ref, shallowRef } from "vue";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { initialState } from "../../src/port/state";
-import type { GameEvent } from "../../src/protocol";
+import type { FxEvent } from "../../src/port/fx";
+import { STEP_MS } from "../../src/port/slide";
+import { COLNO, initialState } from "../../src/port/state";
+import type { GameEvent, MapCell } from "../../src/protocol";
 import { useMapEffects } from "../../src/ui/game/map-effects";
 import type { useViewSettings } from "../../src/ui/game/view-settings";
 
@@ -71,4 +73,33 @@ test("a level cleared takes away what rose from its squares, but a monster that 
   );
   expect(effects.shown.value.floaters).toEqual([]);
   expect(effects.shown.value.dying.map((d) => [d.x, d.y])).toEqual([[7, 6]]);
+});
+
+const HERO = 340;
+const FLOOR = 2400;
+const cell = (x: number, y: number, glyph: number): MapCell => ({ x, y, glyph, tile: glyph, bgTile: -1, ch: 0, color: 0, glyphFlags: 0, marks: 0, symbol: "", ...(glyph === HERO ? { creature: true as const } : {}) });
+/** The hero on row 4 at `x`, and the events of a walk on along the row to `to`. */
+const heroAt = (x: number) => {
+  const map = initialState().map.slice();
+  map[4 * COLNO + x] = cell(x, 4, HERO);
+  return map;
+};
+const walkAlong = (from: number, to: number): GameEvent[] => {
+  const moves: FxEvent[] = [];
+  for (let x = from + 1; x <= to; x++) moves.push({ kind: "move", turn: 1, mon: 0, fx: x - 1, fy: 4, x, y: 4, seen: true });
+  return [{ type: "fx", events: moves }, { type: "map", cells: [cell(from, 4, FLOOR), cell(to, 4, HERO)] }];
+};
+
+test("a walk 5 ms after the last gets no slide in live play, and in a replay slides a step's time for each square", () => {
+  const heroWalk = (replaying: boolean) => {
+    const { effects } = setUp(replaying);
+    vi.advanceTimersByTime(1000);
+    effects.events(walkAlong(3, 5), heroAt(3));
+    vi.advanceTimersByTime(5);
+    effects.events(walkAlong(5, 9), heroAt(5));
+    return effects.shown.value.walks.filter((w) => w.mon === 0).map((w) => [w.path.length - 1, w.ms]);
+  };
+  // the first walk stays listed, though the map no longer draws it once the hero has left its last square
+  expect(heroWalk(false)).toEqual([[2, 2 * STEP_MS]]);
+  expect(heroWalk(true)).toEqual([[4, 4 * STEP_MS]]);
 });

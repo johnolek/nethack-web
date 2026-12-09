@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { FxEvent } from "../../src/port/fx";
 import { STEP_MS } from "../../src/port/slide";
 import { COLNO, ROWNO } from "../../src/port/state";
-import { walkFrames, walkMs, walksFor } from "../../src/port/walk";
+import { walkEasing, walkFrames, walkMs, walksFor } from "../../src/port/walk";
 import type { GameEvent, MapCell } from "../../src/protocol";
 
 const HERO = 340;
@@ -75,4 +75,9 @@ test("a walk goes through each square of its path, a square being its picture's 
     { transform: "translate(100%, 0%)" },
     { transform: "translate(100%, 200%)" },
   ]);
+});
+
+test("a step eases to a stop, and a walk of several squares goes evenly", () => {
+  expect(walkEasing([{ x: 1, y: 1 }, { x: 2, y: 1 }])).toMatch(/^cubic-bezier/);
+  expect(walkEasing([{ x: 1, y: 1 }, { x: 2, y: 1 }, { x: 3, y: 1 }])).toBe("linear");
 });

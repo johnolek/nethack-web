@@ -151,9 +151,10 @@ const moving = computed(() => {
 // creatures walking from square to square, as NetHack Modern and NetHack Animated draw a step, each while the square it
 // ends on still shows it; with tiles only, as the lunges are
 const stillMap = () => !props.animateMovement || matchMedia("(prefers-reduced-motion: reduce)").matches;
+const walksDrawn = computed(() => !!tiles.value && !symbols.value && !stillMap());
 const walking = computed(() => {
   const bySquare = new Map<number, Shown<Walk>>();
-  if (!tiles.value || symbols.value || stillMap()) return bySquare;
+  if (!walksDrawn.value) return bySquare;
   for (const w of walks.value) {
     const end = w.path.at(-1)!;
     const at = end.y * COLNO + end.x;
@@ -560,7 +561,7 @@ const goTo = (x: number, y: number) => {
   el.scrollLeft = x * width.value - el.clientWidth / 2;
   el.scrollTop = y * height.value - el.clientHeight / 2;
 };
-defineExpose({ goTo, showBanner, showRing });
+defineExpose({ goTo, showBanner, showRing, walksDrawn });
 const lookHere = (m: ContextMenu) => {
   menu.value = null;
   props.onClick(m.x, m.y, CLICK_SECONDARY);

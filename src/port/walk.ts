@@ -64,8 +64,13 @@ export function walksFor(events: GameEvent[], map: (MapCell | null)[], sinceLast
   return walks;
 }
 
-/** A walk's pace over its whole path: a cubic ease-out, so it eases to a stop at its end. */
-export const WALK_EASING = "cubic-bezier(0.33, 1, 0.68, 1)";
+/**
+ * A walk's pace over its whole path: a step eases to a stop, and a walk of several squares goes evenly, so one that
+ * carries on from the last doesn't slow and start again.
+ */
+export function walkEasing(path: Walk["path"]): string {
+  return path.length > 2 ? "linear" : "cubic-bezier(0.33, 1, 0.68, 1)";
+}
 
 /** A walk's keyframes, one for each square of its path, as moves from the map's top left in squares. */
 export function walkFrames(path: Walk["path"]): { transform: string }[] {

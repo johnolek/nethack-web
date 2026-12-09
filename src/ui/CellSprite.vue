@@ -3,7 +3,7 @@ import { onMounted, ref, watch } from "vue";
 import type { MapCell } from "../protocol";
 import { MAP_BACKGROUND } from "./ascii";
 import { type CellLook, drawCell } from "./cell";
-import { WALK_EASING, walkFrames, type Walk } from "../port/walk";
+import { walkEasing, walkFrames, type Walk } from "../port/walk";
 import type { Shown } from "./shown";
 import type { SpriteTint } from "./aura-tints";
 
@@ -61,7 +61,7 @@ onMounted(() => {
   if (!walk) return;
   // timed from when the walk began, on the page's clock as the document's timeline is, so it doesn't wait a frame to
   // start, and one shown late, as after a lunge on its square, picks up where it has got to
-  const slide = canvas.value!.animate(walkFrames(walk.path), { duration: walk.ms, easing: WALK_EASING, fill: "both" });
+  const slide = canvas.value!.animate(walkFrames(walk.path), { duration: walk.ms, easing: walkEasing(walk.path), fill: "both" });
   slide.startTime = walk.at;
 });
 watch([() => props.cell, () => props.look, () => props.whole, () => props.tint, () => props.cursor], draw, { flush: "post" });

@@ -5,7 +5,9 @@ import type { GameEvent, ReplayProgress } from "../../src/protocol";
 import { applyEvents, type GameState, initialState } from "../../src/port/state";
 import { ReplayRunner } from "../../src/worker/replay-runner";
 import { type BootCore, replay } from "../../src/worker/replayer";
-import { headlessBoot, until } from "./harness";
+import { STEP_MS } from "../../src/port/slide";
+import { walksFor } from "../../src/port/walk";
+import { headlessBoot, Session, until } from "./harness";
 
 const TEXT = readFileSync(resolve(__dirname, "golden/valkyrie.txt"), "utf8");
 // the last turn of the recording's first session, where a pause would take hold if the core never let go
@@ -288,3 +290,62 @@ test("a seek ahead goes on from where the replay is, with no new core", async ()
   expect(w.cores()).toBe(cores);
   expect(w.seen.progress.turn).toBe(120);
 }, 60000);
+
+/** A game of runs each way round, until one goes several squares, then quit. */
+async function gameOfRuns(): Promise<string> {
+  const g = await (await Session.start({ pageSeed: 7, options: "pettype:none" })).skipText();
+  for (const key of "HJKLYUBN") {
+    const from = g.hero;
+    await g.send(key);
+    if (Math.max(Math.abs(g.hero.x - from.x), Math.abs(g.hero.y - from.y)) > 2) break;
+  }
+  await g.send("#");
+  if (g.prompt?.kind !== "ext_cmd") throw new Error("no extended command prompt");
+  await g.answer({ kind: "ext_cmd", index: g.prompt.commands.find((c) => c.name === "quit")!.index });
+  while (!g.ended) {
+    if (g.prompt?.kind === "yn") await g.yn(/really quit/i.test(g.prompt.query) ? "y" : "n");
+    else await g.dismiss();
+  }
+  return g.recording!;
+}
+
+/** Plays a recording through at 1×: each of the hero's walks the page was sent, and how long until it was sent more. */
+async function walksAt1x(text: string, walksDrawn: boolean): Promise<{ ms: number; next: number }[]> {
+  let state = initialState();
+  const shown: { at: number; walkMs: number }[] = [];
+  let ended = false;
+  const r = new ReplayRunner(text, await headlessBoot(), {
+    events: (events) => {
+      const walk = walksFor(events, state.map, Infinity).find((w) => w.mon === 0);
+      shown.push({ at: performance.now(), walkMs: walk?.ms ?? 0 });
+      state = applyEvents(state, events);
+    },
+    replay: (m) => {
+      if (m.type === "replay_state") state = m.state;
+      else ended ||= m.progress.ended !== null;
+    },
+  }, 2);
+  running.push(r);
+  r.start();
+  r.control({ action: "walks", drawn: walksDrawn });
+  r.control({ action: "play" });
+  await until(() => ended, 20000);
+  return shown.flatMap((s, i) => (s.walkMs && shown[i + 1] ? [{ ms: s.walkMs, next: shown[i + 1]!.at - s.at }] : []));
+}
+
+// a run the core paused in the middle of, where the wait isn't a turn's half second
+const pausedIn = (walks: { ms: number; next: number }[]) => walks.filter((w) => w.ms >= 2 * STEP_MS && w.next < 400);
+
+test("at 1×, a run's walk is waited out a step's time for each square before anything more is shown", async () => {
+  const walks = await walksAt1x(await gameOfRuns(), true);
+  expect(pausedIn(walks)).not.toEqual([]);
+  // setTimeout can fire a millisecond early
+  for (const w of walks) expect(w.next).toBeGreaterThanOrEqual(w.ms - 2);
+}, 30000);
+
+test("at 1×, a run goes at the core's own pauses where the page slides no walks", async () => {
+  const walks = await walksAt1x(await gameOfRuns(), false);
+  const paused = pausedIn(walks);
+  expect(paused).not.toEqual([]);
+  for (const w of paused) expect(w.next).toBeLessThan(w.ms);
+}, 30000);

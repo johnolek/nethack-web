@@ -1,6 +1,7 @@
 // Plays a recording for the page: at a chosen speed, pausing, stepping a turn at a time, and seeking without showing
 // the way: on from where it is to a later point, or from the last snapshot of the core before the point.
 import { applyEvents, type GameState, initialState } from "../port/state";
+import { walksFor } from "../port/walk";
 import type { GameEvent, ReplayControl, ReplayMessage, ReplayProgress } from "../protocol";
 import { type BootCore, type CoreSnapshot, never, replay } from "./replayer";
 import { Snapshots } from "./snapshot";
@@ -51,6 +52,9 @@ export class ReplayRunner {
   private readonly snapshots: Snapshots<Shown>;
   /** A playing-through from a snapshot that hasn't been loaded yet: what its core does until then isn't the game. */
   private loading = false;
+  /** How long the page slides the hero along the walk it was last sent. */
+  private walkMs = 0;
+  private walksDrawn = true;
 
   constructor(
     private readonly text: string,
@@ -108,10 +112,16 @@ export class ReplayRunner {
         break;
       case "speed":
         this.turnsPerSecond = control.turnsPerSecond;
+        this.walkMs = 0;
+        break;
+      case "walks":
+        this.walksDrawn = control.drawn;
+        this.walkMs = 0;
         break;
       case "seek": {
         const to: { turn: number } | { line: number } = "line" in control ? { line: control.line } : { turn: control.turn };
         this.seekTo = to;
+        this.walkMs = 0;
         this.playOnArrival = control.play === true;
         this.playing = false;
         this.stepping = false;
@@ -134,6 +144,7 @@ export class ReplayRunner {
     this.turn = from?.extra.turn ?? 0;
     this.line = from?.extra.line ?? 0;
     this.stepping = false;
+    this.walkMs = 0;
     this.loading = !!from;
     // the page has the game's frame up already; the cores' own start-up comes as events
     this.state = from?.extra.state ?? { ...initialState(), started: true };
@@ -168,16 +179,29 @@ export class ReplayRunner {
 
   private post(run: number, events: GameEvent[]): void {
     if (run !== this.run || this.loading) return;
+    const before = this.state.map;
     this.state = applyEvents(this.state, events);
     if (this.seekTo !== null) return;
     if (this.turnsPerSecond > ANIMATE_UP_TO) this.held.push(...events.filter((e) => e.type !== "bell" && e.type !== "fx").map((e) => (e.type === "message" || e.type === "status" ? { ...e, past: true } : e)));
-    else this.page.events(events);
+    else {
+      const walks = this.walksDrawn ? walksFor(events, before, Infinity) : [];
+      const walk = walks.find((w) => w.mon === 0);
+      if (walk) this.walkMs = walk.ms;
+      this.page.events(events);
+    }
   }
 
   private async delay(run: number): Promise<void> {
-    if (this.seekTo === null && this.turnsPerSecond <= ANIMATE_UP_TO) await this.sleep(DELAY_MS);
+    if (this.seekTo === null && this.turnsPerSecond <= ANIMATE_UP_TO) await this.waitOutWalk(DELAY_MS);
     else await this.breathe();
     if (run !== this.run) return never();
+  }
+
+  /** Waits while the page slides the hero along the walk it was last sent, and no less than `least` ms. */
+  private async waitOutWalk(least: number): Promise<void> {
+    const ms = Math.max(least, this.walkMs);
+    this.walkMs = 0;
+    await this.sleep(ms);
   }
 
   private async pace(run: number, at: { turn?: number; line?: number; snapshot?: () => Promise<CoreSnapshot | null> }): Promise<void> {
@@ -207,9 +231,9 @@ export class ReplayRunner {
       await this.breathe();
       if (run !== this.run) return never();
       if (this.seekTo !== null) return;
-    } else if (at.turn !== undefined) {
+    } else if (at.turn !== undefined || this.walkMs) {
       if (this.turnsPerSecond > ANIMATE_UP_TO) this.send();
-      await this.sleep(1000 / this.turnsPerSecond);
+      await this.waitOutWalk(at.turn === undefined ? 0 : 1000 / this.turnsPerSecond);
       if (run !== this.run) return never();
     }
     await this.untilPlaying(run);
