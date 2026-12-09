@@ -77,7 +77,8 @@ export function useMapEffects(
   const showWalks = (events: GameEvent[], map: GameState["map"]) => {
     if (!view.animateMovement.value) return;
     const now = performance.now();
-    const added = walksFor(events, map, now - lastWalk);
+    const last = walks.shown.value.filter((w) => w.at >= lastWalk);
+    const added = walksFor(events, map, now - lastWalk, last);
     if (!added.length) return;
     lastWalk = now;
     // a creature walks one way at a time

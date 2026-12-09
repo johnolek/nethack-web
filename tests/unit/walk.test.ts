@@ -69,6 +69,19 @@ test("steps quicker than the slides keep up, and very quick ones don't walk", ()
   expect(walkMs(1, 10)).toBe(0);
 });
 
+test("a walk too soon after the creature's last to slide by itself goes on along it, in that walk's time", () => {
+  const first = walksFor([fx(move(0, 10, 5, 11, 5), move(0, 11, 5, 12, 5)), map(cell(10, 5, FLOOR), cell(12, 5, HERO))], mapOf(cell(10, 5, HERO)), 50);
+  expect(first.map((w) => w.ms)).toEqual([50]);
+  const next = [fx(move(0, 12, 5, 13, 6)), map(cell(12, 5, FLOOR), cell(13, 6, HERO))];
+  const walks = walksFor(next, mapOf(cell(12, 5, HERO)), 0, first);
+  expect(walks.map((w) => [w.mon, w.path, w.ms])).toEqual([[0, [{ x: 10, y: 5 }, { x: 11, y: 5 }, { x: 12, y: 5 }, { x: 13, y: 6 }], 50]]);
+  // with no walk before it, or one that ended somewhere else, it doesn't walk
+  expect(walksFor(next, mapOf(cell(12, 5, HERO)), 0)).toEqual([]);
+  expect(walksFor(next, mapOf(cell(12, 5, HERO)), 0, [{ ...first[0], path: [{ x: 10, y: 5 }, { x: 11, y: 5 }] }])).toEqual([]);
+  // late enough to slide, it walks by itself
+  expect(walksFor(next, mapOf(cell(12, 5, HERO)), 40, first).map((w) => [w.path.length, w.ms])).toEqual([[2, 40]]);
+});
+
 test("a walk goes through each square of its path, a square being its picture's own size", () => {
   expect(walkFrames([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 2 }])).toEqual([
     { transform: "translate(0%, 0%)" },

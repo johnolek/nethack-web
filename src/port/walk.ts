@@ -28,9 +28,11 @@ export function walkMs(steps: number, sinceLast: number): number {
  * The walks a batch of events shows; `map` is the map before the batch. Each creature's
  * moves make one walk, if each was a step on from the last, and the map showed the same creature at its first square
  * before and shows it at its last after, so nothing the hero couldn't see walks. A teleport, or anything else that isn't a
- * step, leaves that creature where it lands.
+ * step, leaves that creature where it lands. `last` are the walks that began `sinceLast` ago. A walk too soon after
+ * them to slide by itself is added to the one of them that ends where it starts: a travel can show the map twice with
+ * no pause between.
  */
-export function walksFor(events: GameEvent[], map: (MapCell | null)[], sinceLast: number): Walk[] {
+export function walksFor(events: GameEvent[], map: (MapCell | null)[], sinceLast: number, last: Walk[] = []): Walk[] {
   let current = map;
   const chains = new Map<number, { path: { x: number; y: number }[]; first: MapCell | null } | null>();
   for (const event of events) {
@@ -59,7 +61,10 @@ export function walksFor(events: GameEvent[], map: (MapCell | null)[], sinceLast
     const cell = current[end.y * COLNO + end.x];
     if (!cell?.creature || !chain.first?.creature || cell.glyph !== chain.first.glyph) continue;
     const ms = walkMs(chain.path.length - 1, sinceLast);
+    const start = chain.path[0];
+    const before = last.find((w) => w.mon === mon && w.path.at(-1)!.x === start.x && w.path.at(-1)!.y === start.y);
     if (ms) walks.push({ mon, path: chain.path, cell, ms });
+    else if (before) walks.push({ mon, path: [...before.path, ...chain.path.slice(1)], cell, ms: before.ms });
   }
   return walks;
 }
