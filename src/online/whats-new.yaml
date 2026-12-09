@@ -3,6 +3,7 @@
 - date: "2026-12-09"
   changes:
     - Going back in a replay no longer leaves you waiting on "Going to turn…", even near the end of a long game.
+    - A fast hero's travel no longer skips most of its walk in a replay.
 
 - date: "2026-12-08"
   changes:
