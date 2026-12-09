@@ -1,6 +1,6 @@
 import { effectScope, ref, shallowRef } from "vue";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { initialState } from "../../src/port/state";
+import { applyEvents, type GameState, initialState } from "../../src/port/state";
 import type { GameEvent } from "../../src/protocol";
 import { useMapEffects } from "../../src/ui/game/map-effects";
 import type { useViewSettings } from "../../src/ui/game/view-settings";
@@ -71,4 +71,22 @@ test("a level cleared takes away what rose from its squares, but a monster that 
   );
   expect(effects.shown.value.floaters).toEqual([]);
   expect(effects.shown.value.dying.map((d) => [d.x, d.y])).toEqual([[7, 6]]);
+});
+
+test("a walk lasts the time between the worker sending the last one and this one, however late the page took the last in", () => {
+  const { state, effects } = setUp();
+  const hero = (x: number) => ({ x, y: 4, glyph: 340, tile: 340, bgTile: 0, symbol: "@", color: 0, creature: true }) as unknown as NonNullable<GameState["map"][number]>;
+  const walked = (x: number): GameEvent[] => [step(x, 4), { type: "map", cells: [hero(x)] }];
+  const take = (events: GameEvent[], sent: number) => {
+    const map = state.value.map;
+    state.value = applyEvents(state.value, events) as typeof state.value;
+    effects.events(events, map, sent);
+  };
+  state.value = applyEvents(state.value, [{ type: "map", cells: [hero(2)] }]) as typeof state.value;
+  // sent 55ms apart, as the core's pause leaves them, and the first taken in 30ms late
+  vi.advanceTimersByTime(10_030);
+  take(walked(3), performance.now() - 30);
+  vi.advanceTimersByTime(26);
+  take(walked(4), performance.now() - 1);
+  expect(effects.shown.value.walks.map((w) => [w.path.at(-1)!.x, w.ms])).toEqual([[4, 55]]);
 });

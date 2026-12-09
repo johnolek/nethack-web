@@ -72,16 +72,16 @@ export function useMapEffects(
   };
 
   const walks = useShown<Walk>();
-  // when the last walk began, to keep the next up with it
+  // when the worker sent the last walk, to keep the next up with it; a replay answers a command's prompts all at once,
+  // so the page can take in a walk tens of ms after the core made it
   let lastWalk = 0;
-  const showWalks = (events: GameEvent[], map: GameState["map"]) => {
+  const showWalks = (events: GameEvent[], map: GameState["map"], sent: number) => {
     if (!view.animateMovement.value) return;
-    const now = performance.now();
     const last = walks.shown.value.filter((w) => w.at >= lastWalk);
-    const added = walksFor(events, map, now - lastWalk, last);
+    const added = walksFor(events, map, sent - lastWalk, last);
     if (!added.length) return;
     // walks that carry on the last ones are still timed from when those began
-    if (added.some((w) => w.gone === undefined)) lastWalk = now;
+    if (added.some((w) => w.gone === undefined)) lastWalk = sent;
     // a creature walks one way at a time
     walks.drop((w) => added.some((a) => a.mon === w.mon));
     walks.show(added, (w) => w.ms - (w.gone ?? 0));
@@ -92,11 +92,14 @@ export function useMapEffects(
     lungesEnd = 0;
   };
 
-  /** Events the game's state has just taken in; `map` is the map from before them, where the creatures were. */
-  const events = (events: GameEvent[], map: GameState["map"]) => {
+  /**
+   * Events the game's state has just taken in; `map` is the map from before them, where the creatures were, and `sent`
+   * when the worker sent them.
+   */
+  const events = (events: GameEvent[], map: GameState["map"], sent = performance.now()) => {
     const died = dyingFor(events, map);
     const moved = motionsFor(events, map, lungesEnd - performance.now());
-    showWalks(events, map);
+    showWalks(events, map, sent);
     for (const e of events) {
       if (e.type === "fx") {
         for (const fx of e.events) if (fx.kind === "move" && fx.mon === 0) heroAt.value = { x: fx.x, y: fx.y };

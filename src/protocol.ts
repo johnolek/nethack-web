@@ -181,7 +181,8 @@ export interface SeedReply {
 }
 
 export type WorkerMessage =
-  | { type: "events"; events: GameEvent[] }
+  // `at` is when the worker sent them, in ms since the epoch on performance's clock: the page can be busy when they come
+  | { type: "events"; events: GameEvent[]; at?: number }
   | { type: "request"; id: number; request: GameRequest }
   | { type: "description"; id: number; text: string | null }
   /** #terrain's known map without monsters and objects, the core's glyphs row by row, for a bot driving the page. */

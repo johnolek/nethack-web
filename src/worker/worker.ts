@@ -34,7 +34,7 @@ const early: ReplayControl[] = [];
 let shadow: Shadow | null = null;
 
 function send(message: WorkerMessage): void {
-  self.postMessage(message);
+  self.postMessage(message.type === "events" ? { ...message, at: performance.timeOrigin + performance.now() } : message);
 }
 
 /** Tells the page how far the replay bringing back `text` has got, and when it's over. */

@@ -276,10 +276,10 @@ const effects = useMapEffects(state, view, () => !!replay.value, (level, at) => 
 });
 
 const client = new GameClient({
-  events: (events) => {
+  events: (events, sent) => {
     const map = state.value.map;
     state.value = applyEvents(state.value, events);
-    effects.events(events, map);
+    effects.events(events, map, sent);
     mode?.events(events);
     for (const e of events) {
       if (e.type === "bell") beep();

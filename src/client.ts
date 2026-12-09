@@ -17,7 +17,8 @@ export interface DebugFiles {
 }
 
 export interface ClientHandlers {
-  events(events: GameEvent[]): void;
+  /** `sent` is when the worker sent them, on this page's performance clock. */
+  events(events: GameEvent[], sent?: number): void;
   request(id: number, request: GameRequest): void;
   replay?(message: ReplayMessage): void;
   seedWanted?(id: number, turn?: number): void;
@@ -35,7 +36,7 @@ export class GameClient {
     this.worker = new Worker(new URL("./worker/worker.ts", import.meta.url), { type: "module" });
     this.worker.onmessage = (ev: MessageEvent<WorkerMessage>) => {
       const msg = ev.data;
-      if (msg.type === "events") handlers.events(msg.events);
+      if (msg.type === "events") handlers.events(msg.events, msg.at === undefined ? undefined : msg.at - performance.timeOrigin);
       else if (msg.type === "request") handlers.request(msg.id, msg.request);
       else if (msg.type === "description") {
         this.descriptions.get(msg.id)?.(msg.text);
