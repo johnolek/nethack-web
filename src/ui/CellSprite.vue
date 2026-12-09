@@ -18,7 +18,7 @@ const props = defineProps<{
   /** The cursor's colour, to draw it round the square. */
   cursor?: string | null;
   /** Slides along the walk's path, from the square at the map's top left. */
-  walk?: Pick<Shown<Walk>, "path" | "ms" | "at">;
+  walk?: Pick<Shown<Walk>, "path" | "ms" | "at" | "gone">;
 }>();
 
 const canvas = ref<HTMLCanvasElement | null>(null);
@@ -62,7 +62,7 @@ onMounted(() => {
   // timed from when the walk began, on the page's clock as the document's timeline is, so it doesn't wait a frame to
   // start, and one shown late, as after a lunge on its square, picks up where it has got to
   const slide = canvas.value!.animate(walkFrames(walk.path), { duration: walk.ms, easing: WALK_EASING, fill: "both" });
-  slide.startTime = walk.at;
+  slide.startTime = walk.at - (walk.gone ?? 0);
 });
 watch([() => props.cell, () => props.look, () => props.whole, () => props.tint, () => props.cursor], draw, { flush: "post" });
 </script>

@@ -80,10 +80,11 @@ export function useMapEffects(
     const last = walks.shown.value.filter((w) => w.at >= lastWalk);
     const added = walksFor(events, map, now - lastWalk, last);
     if (!added.length) return;
-    lastWalk = now;
+    // walks that carry on the last ones are still timed from when those began
+    if (added.some((w) => w.gone === undefined)) lastWalk = now;
     // a creature walks one way at a time
     walks.drop((w) => added.some((a) => a.mon === w.mon));
-    walks.show(added, (w) => w.ms);
+    walks.show(added, (w) => w.ms - (w.gone ?? 0));
   };
   const stopMotions = () => {
     motions.clear();

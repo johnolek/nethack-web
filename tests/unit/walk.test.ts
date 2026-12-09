@@ -74,7 +74,10 @@ test("a walk too soon after the creature's last to slide by itself goes on along
   expect(first.map((w) => w.ms)).toEqual([50]);
   const next = [fx(move(0, 12, 5, 13, 6)), map(cell(12, 5, FLOOR), cell(13, 6, HERO))];
   const walks = walksFor(next, mapOf(cell(12, 5, HERO)), 0, first);
-  expect(walks.map((w) => [w.mon, w.path, w.ms])).toEqual([[0, [{ x: 10, y: 5 }, { x: 11, y: 5 }, { x: 12, y: 5 }, { x: 13, y: 6 }], 50]]);
+  expect(walks.map((w) => [w.mon, w.path, w.ms, w.gone])).toEqual([[0, [{ x: 10, y: 5 }, { x: 11, y: 5 }, { x: 12, y: 5 }, { x: 13, y: 6 }], 50, 0]]);
+  // and another on along that, 20ms after the first began
+  const third = walksFor([fx(move(0, 13, 6, 14, 6)), map(cell(13, 6, FLOOR), cell(14, 6, HERO))], mapOf(cell(13, 6, HERO)), 20, walks);
+  expect(third.map((w) => [w.path.length, w.ms, w.gone])).toEqual([[5, 50, 20]]);
   // with no walk before it, or one that ended somewhere else, it doesn't walk
   expect(walksFor(next, mapOf(cell(12, 5, HERO)), 0)).toEqual([]);
   expect(walksFor(next, mapOf(cell(12, 5, HERO)), 0, [{ ...first[0], path: [{ x: 10, y: 5 }, { x: 11, y: 5 }] }])).toEqual([]);

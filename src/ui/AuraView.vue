@@ -32,7 +32,7 @@ watch([() => props.walk, el], ([walk, el]) => {
   for (const a of el.getAnimations()) a.cancel();
   if (!walk) return;
   const slide = el.animate(walkFrames(walk.path), { duration: walk.ms, easing: WALK_EASING, fill: "both" });
-  slide.startTime = walk.at;
+  slide.startTime = walk.at - (walk.gone ?? 0);
 });
 
 // the hero coloured, over the map's own picture of it

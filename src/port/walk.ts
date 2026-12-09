@@ -10,6 +10,8 @@ export interface Walk {
   /** Its picture, as its last square shows it. */
   cell: MapCell;
   ms: number;
+  /** How much of `ms` had gone by when it was shown, for a walk that carries on one already going. */
+  gone?: number;
 }
 
 // a walk quicker than this isn't slid at all
@@ -29,8 +31,8 @@ export function walkMs(steps: number, sinceLast: number): number {
  * moves make one walk, if each was a step on from the last, and the map showed the same creature at its first square
  * before and shows it at its last after, so nothing the hero couldn't see walks. A teleport, or anything else that isn't a
  * step, leaves that creature where it lands. `last` are the walks that began `sinceLast` ago. A walk too soon after
- * them to slide by itself is added to the one of them that ends where it starts: a travel can show the map twice with
- * no pause between.
+ * them to slide by itself is added to the one of them that ends where it starts, still timed from when that one began:
+ * a travel can show the map twice with no pause between.
  */
 export function walksFor(events: GameEvent[], map: (MapCell | null)[], sinceLast: number, last: Walk[] = []): Walk[] {
   let current = map;
@@ -64,7 +66,7 @@ export function walksFor(events: GameEvent[], map: (MapCell | null)[], sinceLast
     const start = chain.path[0];
     const before = last.find((w) => w.mon === mon && w.path.at(-1)!.x === start.x && w.path.at(-1)!.y === start.y);
     if (ms) walks.push({ mon, path: chain.path, cell, ms });
-    else if (before) walks.push({ mon, path: [...before.path, ...chain.path.slice(1)], cell, ms: before.ms });
+    else if (before) walks.push({ mon, path: [...before.path, ...chain.path.slice(1)], cell, ms: before.ms, gone: sinceLast });
   }
   return walks;
 }
