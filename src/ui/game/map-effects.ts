@@ -75,13 +75,18 @@ export function useMapEffects(
   // when the worker sent the last walk, to keep the next up with it; a replay answers a command's prompts all at once,
   // so the page can take in a walk tens of ms after the core made it
   let lastWalk = 0;
+  // when the page took that walk in
+  let lastWalkShown = 0;
   const showWalks = (events: GameEvent[], map: GameState["map"], sent: number) => {
     if (!view.animateMovement.value) return;
-    const last = walks.shown.value.filter((w) => w.at >= lastWalk);
+    const last = walks.shown.value.filter((w) => w.at >= lastWalkShown);
     const added = walksFor(events, map, sent - lastWalk, last);
     if (!added.length) return;
     // walks that carry on the last ones are still timed from when those began
-    if (added.some((w) => w.gone === undefined)) lastWalk = sent;
+    if (added.some((w) => w.gone === undefined)) {
+      lastWalk = sent;
+      lastWalkShown = performance.now();
+    }
     // a creature walks one way at a time
     walks.drop((w) => added.some((a) => a.mon === w.mon));
     walks.show(added, (w) => w.ms - (w.gone ?? 0));

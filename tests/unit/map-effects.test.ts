@@ -90,3 +90,18 @@ test("a walk lasts the time between the worker sending the last one and this one
   take(walked(4), performance.now() - 1);
   expect(effects.shown.value.walks.map((w) => [w.path.at(-1)!.x, w.ms])).toEqual([[4, 55]]);
 });
+
+test("a walk the worker sent with no pause after the hero's last joins it, though the worker's clock is a little ahead of the page's", () => {
+  const { state, effects } = setUp();
+  const hero = (x: number) => ({ x, y: 4, glyph: 340, tile: 340, bgTile: 0, symbol: "@", color: 0, creature: true }) as unknown as NonNullable<GameState["map"][number]>;
+  const take = (events: GameEvent[], sent: number) => {
+    const map = state.value.map;
+    state.value = applyEvents(state.value, events) as typeof state.value;
+    effects.events(events, map, sent);
+  };
+  state.value = applyEvents(state.value, [{ type: "map", cells: [hero(2)] }]) as typeof state.value;
+  vi.advanceTimersByTime(10_000);
+  take([step(3, 4), { type: "map", cells: [hero(3)] }], performance.now() + 1);
+  take([step(4, 4), { type: "map", cells: [hero(4)] }], performance.now() + 1);
+  expect(effects.shown.value.walks.map((w) => [w.path.map((p) => p.x), w.ms])).toEqual([[[2, 3, 4], 110]]);
+});
